@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="絶景社の展示・イベント情報。開催中、開催予定とこれまでのイベントをご案内します。">
+  <title>EVENT | 絶景社</title>
+  <link rel="stylesheet" href="./assets/site.css">
+  <script src="./assets/events.js" defer></script>
+</head>
+<body>
+  <div class="site" id="site">
+    <a class="skip-link" href="#content">本文へ</a>
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="./index.html">絶景社</a>
+        <nav class="site-navigation" aria-label="サイト内ナビゲーション">
+          <a href="./index.html">HOME</a>
+          <a href="./about.html">ABOUT US</a>
+          <a href="./events.html" aria-current="page">EVENT</a>
+          <a href="./space.html">SPACE</a>
+          <a href="./shop.html">SHOP</a>
+          <a href="./sns.html">SNS</a>
+          <a href="./contact.html">CONTACT</a>
+        </nav>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+
+  <section class="page-heading">
+    <h1>EVENT</h1>
+    <p>絶景社の展示・イベント情報。</p>
+  </section>
+  <div class="event-feed" id="events-feed" data-csv-url="">
+    <p class="event-status" id="events-status" role="status">イベント情報は準備中です。</p>
+    <section id="events-upcoming" aria-labelledby="upcoming-title" hidden>
+      <h2 id="upcoming-title">開催中・開催予定</h2>
+      <ul class="rows event-list" role="list"></ul>
+    </section>
+    <section id="events-past" aria-labelledby="past-title" hidden>
+      <h2 id="past-title">過去のイベント</h2>
+      <ul class="rows event-list" role="list"></ul>
+    </section>
+  </div>
+    </main>
+    <footer class="footer"><span>© zekkeisha</span></footer>
+  </div>
+</body>
+</html>
