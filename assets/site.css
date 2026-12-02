@@ -60,7 +60,7 @@ main { flex: 1; padding-block: clamp(3rem, 9vw, 7rem); }
   max-width: min(100%, 44svh);
   height: auto;
 }
-.home-lockup p { margin: 13px 0 14px; color: var(--muted); font-size: .8125rem; }
+.home-lockup p { margin: 13px 0 14px; color: var(--muted); font-size: clamp(.75rem, 3.7vw, .8125rem); }
 .home .home-navigation { width: 100%; justify-content: center; column-gap: .75rem; }
 .home-navigation a { min-height: 2.5rem; font-size: .75rem; }
 .home :is(.header, .home-lockup p, .home-navigation, .footer) { transition: opacity .8s ease; }
