@@ -159,7 +159,7 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
   inset: 0;
   overflow: hidden;
   background: #000;
-  animation: intro-dissolve 7s ease-in-out both;
+  animation: intro-dissolve var(--intro-duration) ease-in-out both;
 }
 .intro-photo {
   position: absolute;
@@ -169,10 +169,13 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
   object-fit: cover;
   transform: translate(-50%, -50%);
   animation:
-    intro-drift var(--intro-slide-duration) ease-out var(--intro-slide-delay) both,
-    var(--intro-slide-fade, intro-slide) var(--intro-slide-duration) linear var(--intro-slide-delay) both;
+    intro-drift var(--intro-slide-duration) cubic-bezier(.18, .45, .5, .9) var(--intro-slide-delay) both,
+    var(--intro-slide-in, intro-slide-in) var(--intro-overlap) linear var(--intro-slide-delay) both,
+    var(--intro-slide-out, intro-slide-out) 1ms step-start
+      calc(var(--intro-slide-delay) + var(--intro-slide-duration)) forwards;
 }
-.intro-photo:first-child { --intro-slide-fade: intro-first-slide; }
+.intro-photo:first-child { --intro-slide-in: none; }
+.intro-photo:last-child { --intro-slide-out: none; }
 .intro.is-ending { opacity: 0; pointer-events: none; }
 .intro-skip {
   position: absolute;
@@ -199,38 +202,31 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
   76% { opacity: .7; }
   100% { opacity: 0; }
 }
-@keyframes intro-slide {
-  0%, 100% { opacity: 0; }
-  20%, 76% { opacity: 1; }
+@keyframes intro-slide-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-@keyframes intro-first-slide {
-  0%, 76% { opacity: 1; }
-  100% { opacity: 0; }
+@keyframes intro-slide-out {
+  to { opacity: 0; }
 }
 @keyframes intro-drift {
-  from { transform: translate(-50%, -50%) scale(4.64); }
+  from { transform: translate(-50%, -50%) scale(var(--intro-start-scale, 4.64)); }
   to { transform: translate(-50%, -50%) scale(1); }
 }
 .intro-photo.portrait-photo {
+  width: min(100%, calc(100vh * var(--intro-photo-ratio)));
+  width: min(100%, calc(100dvh * var(--intro-photo-ratio)));
   height: auto;
   max-width: none;
-  animation-name: intro-reveal-frame, var(--intro-slide-fade, intro-slide);
+  --intro-start-scale: var(--intro-frame-scale);
 }
 @media (orientation: portrait) {
   .intro-photo {
-    height: auto;
-    max-width: none;
-    animation-name: intro-reveal-frame, var(--intro-slide-fade, intro-slide);
-  }
-}
-@keyframes intro-reveal-frame {
-  from {
-    width: max(400vw, calc(400vh * var(--intro-photo-ratio)));
-    width: max(400vw, calc(400dvh * var(--intro-photo-ratio)));
-  }
-  to {
     width: min(100%, calc(100vh * var(--intro-photo-ratio)));
     width: min(100%, calc(100dvh * var(--intro-photo-ratio)));
+    height: auto;
+    max-width: none;
+    --intro-start-scale: var(--intro-frame-scale);
   }
 }
 @media (max-width: 35rem) {
