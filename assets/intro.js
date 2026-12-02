@@ -1,3 +1,4 @@
+const root = document.documentElement;
 const intro = document.querySelector("#intro");
 const site = document.querySelector("#site");
 const skip = intro.querySelector(".intro-skip");
@@ -12,13 +13,12 @@ const photos = [
 ];
 const openingDuration = 7000;
 const transitionOverlap = 400;
-const preparationTimeout = 4000;
-
-startIntro();
+if (root.classList.contains("intro-pending")) startIntro(introBootDeadline);
 
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) startIntro();
 });
+
 async function loadPhoto(src, index) {
   const photo = new Image();
   photo.className = "intro-photo";
@@ -31,17 +31,23 @@ async function loadPhoto(src, index) {
   return photo;
 }
 
-async function startIntro() {
-  if (motion.matches) return;
+async function startIntro(deadline = performance.now() + introPreparationTimeout) {
+  if (motion.matches) {
+    root.classList.remove("intro-pending");
+    return;
+  }
 
   const lifecycle = new AbortController();
   const options = { signal: lifecycle.signal };
-  const preparationTimer = setTimeout(close, preparationTimeout);
+  const preparationTimer = setTimeout(close, deadline - performance.now());
+  clearTimeout(introBootTimer);
   let fadeTimer;
   let resizeObserver;
 
-  site.addEventListener("pointerdown", close, options);
-  site.addEventListener("focusin", close, options);
+  root.classList.add("intro-pending");
+  intro.inert = false;
+  intro.hidden = false;
+  site.inert = true;
   skip.addEventListener("click", dismiss, options);
   document.addEventListener("keydown", onKey, options);
   motion.addEventListener("change", onMotionChange, options);
@@ -52,7 +58,7 @@ async function startIntro() {
   clearTimeout(preparationTimer);
 
   const slides = results.filter((result) => result.status === "fulfilled").map((result) => result.value);
-  if (!slides.length || motion.matches) {
+  if (!slides.length || motion.matches || performance.now() >= deadline) {
     close();
     return;
   }
@@ -65,12 +71,8 @@ async function startIntro() {
     photo.style.setProperty("--intro-slide-delay", interval * index + "ms");
   });
   frame.replaceChildren(...slides);
-  site.removeEventListener("pointerdown", close);
-  site.removeEventListener("focusin", close);
   frame.addEventListener("animationend", revealHome, options);
-  intro.inert = false;
-  intro.hidden = false;
-  site.inert = true;
+  root.classList.remove("intro-pending");
 
   updatePhotoScale();
   resizeObserver = new ResizeObserver(updatePhotoScale);
@@ -123,6 +125,8 @@ async function startIntro() {
     intro.hidden = true;
     intro.classList.remove("is-ending");
     frame.replaceChildren();
+    frame.style.removeProperty("--intro-duration");
     site.inert = false;
+    root.classList.remove("intro-pending");
   }
 }

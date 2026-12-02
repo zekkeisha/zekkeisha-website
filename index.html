@@ -5,9 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="沖縄・宜野湾の制作拠点、絶景社。">
   <title>HOME | 絶景社</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .intro-pending, .intro-pending body { background: #000; }
+      .intro-pending #site { visibility: hidden; }
+    }
+  </style>
+  <script>
+    const introPreparationTimeout = 4000;
+    const introBootDeadline = performance.now() + introPreparationTimeout;
+    const introBootTimer = (() => {
+      if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+      const root = document.documentElement;
+      root.classList.add("intro-pending");
+      return setTimeout(() => root.classList.remove("intro-pending"), introPreparationTimeout);
+    })();
+  </script>
   <link rel="stylesheet" href="./assets/site.css?v=home-intro-screen-skip">
   <link rel="preload" href="./assets/intro-photo.jpg" as="image" media="(prefers-reduced-motion: no-preference)" fetchpriority="high">
-  <script src="./assets/intro.js?v=home-intro-motion" defer></script>
+  <script src="./assets/intro.js?v=home-intro-no-flash" defer></script>
 </head>
 <body class="home">
   <div class="site" id="site">
