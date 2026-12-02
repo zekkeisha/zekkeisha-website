@@ -12,23 +12,18 @@ const photos = [
 ];
 const openingDuration = 7000;
 const transitionOverlap = 400;
-let openingRequest = 0;
-let fadeTimer;
+const preparationTimeout = 4000;
 
 startIntro();
 
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) startIntro();
 });
-window.addEventListener("pagehide", () => {
-  openingRequest += 1;
-  intro.hidden = true;
-});
-
-async function loadPhoto(src) {
+async function loadPhoto(src, index) {
   const photo = new Image();
   photo.className = "intro-photo";
   photo.alt = "";
+  if (index === 0) photo.fetchPriority = "high";
   photo.src = src;
   await photo.decode();
   photo.style.setProperty("--intro-photo-ratio", photo.naturalWidth / photo.naturalHeight);
@@ -38,70 +33,96 @@ async function loadPhoto(src) {
 
 async function startIntro() {
   if (motion.matches) return;
-  const request = ++openingRequest;
+
+  const lifecycle = new AbortController();
+  const options = { signal: lifecycle.signal };
+  const preparationTimer = setTimeout(close, preparationTimeout);
+  let fadeTimer;
+  let resizeObserver;
+
+  site.addEventListener("pointerdown", close, options);
+  site.addEventListener("focusin", close, options);
+  skip.addEventListener("click", dismiss, options);
+  document.addEventListener("keydown", onKey, options);
+  motion.addEventListener("change", onMotionChange, options);
+  window.addEventListener("pagehide", close, options);
+
   const results = await Promise.allSettled(photos.map(loadPhoto));
-  if (request !== openingRequest || motion.matches) return;
+  if (lifecycle.signal.aborted) return;
+  clearTimeout(preparationTimer);
 
   const slides = results.filter((result) => result.status === "fulfilled").map((result) => result.value);
-  if (!slides.length) return;
+  if (!slides.length || motion.matches) {
+    close();
+    return;
+  }
 
   const interval = (openingDuration - transitionOverlap) / slides.length;
+  frame.style.setProperty("--intro-duration", openingDuration + "ms");
+  frame.style.setProperty("--intro-overlap", transitionOverlap + "ms");
   slides.forEach((photo, index) => {
     photo.style.setProperty("--intro-slide-duration", interval + transitionOverlap + "ms");
     photo.style.setProperty("--intro-slide-delay", interval * index + "ms");
   });
   frame.replaceChildren(...slides);
-  playIntro();
-}
-
-function playIntro() {
-  clearTimeout(fadeTimer);
-  intro.classList.remove("is-ending");
+  site.removeEventListener("pointerdown", close);
+  site.removeEventListener("focusin", close);
+  frame.addEventListener("animationend", revealHome, options);
   intro.inert = false;
-  let finished = false;
-  const homeTimer = setTimeout(() => finish(false), openingDuration);
-
   intro.hidden = false;
   site.inert = true;
 
-  skip.addEventListener("click", skipIntro);
-  document.addEventListener("keydown", onKey);
-  motion.addEventListener("change", onMotionChange);
-  window.addEventListener("pagehide", skipIntro, { once: true });
+  updatePhotoScale();
+  resizeObserver = new ResizeObserver(updatePhotoScale);
+  resizeObserver.observe(frame);
 
-  function skipIntro() {
-    finish(true);
+  function updatePhotoScale() {
+    const viewportRatio = frame.clientWidth / frame.clientHeight;
+    for (const photo of slides) {
+      const ratio = photo.naturalWidth / photo.naturalHeight;
+      // Match the original cover-to-fit zoom without animating layout.
+      const scale = 4 * Math.max(viewportRatio / ratio, ratio / viewportRatio);
+      photo.style.setProperty("--intro-frame-scale", scale);
+    }
   }
 
   function onKey(event) {
-    if (event.key === "Escape") skipIntro();
+    if (event.key === "Escape") dismiss();
   }
 
   function onMotionChange(event) {
-    if (event.matches) skipIntro();
+    if (event.matches) dismiss();
   }
 
-  function finish(immediately) {
-    if (finished) return;
-    finished = true;
-    clearTimeout(homeTimer);
-    skip.removeEventListener("click", skipIntro);
-    document.removeEventListener("keydown", onKey);
-    motion.removeEventListener("change", onMotionChange);
-    window.removeEventListener("pagehide", skipIntro);
+  function revealHome(event) {
+    if (event.target !== frame || event.animationName !== "intro-dissolve") return;
+    const restoreFocus = document.activeElement === skip;
     site.inert = false;
-    if (immediately) {
-      intro.hidden = true;
-      if (document.activeElement === skip || document.activeElement === document.body) {
-        document.querySelector("#content").focus({ preventScroll: true });
-      }
-      return;
-    }
-    if (document.activeElement === skip) {
-      document.querySelector("#content").focus({ preventScroll: true });
-    }
     intro.inert = true;
     intro.classList.add("is-ending");
-    fadeTimer = setTimeout(() => { intro.hidden = true; }, 900);
+    if (restoreFocus) focusContent();
+    fadeTimer = setTimeout(close, 900);
+  }
+
+  function dismiss() {
+    const restoreFocus = site.inert
+      && (document.activeElement === skip || document.activeElement === document.body);
+    close();
+    if (restoreFocus) focusContent();
+  }
+
+  function focusContent() {
+    document.querySelector("#content").focus({ preventScroll: true });
+  }
+
+  function close() {
+    lifecycle.abort();
+    clearTimeout(preparationTimer);
+    clearTimeout(fadeTimer);
+    resizeObserver?.disconnect();
+    intro.hidden = true;
+    intro.classList.remove("is-ending");
+    frame.replaceChildren();
+    site.inert = false;
   }
 }
