@@ -60,7 +60,7 @@ main { flex: 1; padding-block: clamp(3rem, 9vw, 7rem); }
   max-width: min(100%, 44svh);
   height: auto;
 }
-.home-lockup p { margin: 13px 0 14px; color: var(--muted); font-size: .8125rem; }
+.home-lockup p { margin: 13px 0 14px; color: var(--muted); font-size: clamp(.75rem, 3.7vw, .8125rem); }
 .home .home-navigation { width: 100%; justify-content: center; column-gap: .75rem; }
 .home-navigation a { min-height: 2.5rem; font-size: .75rem; }
 .home :is(.header, .home-lockup p, .home-navigation, .footer) { transition: opacity .8s ease; }
@@ -153,7 +153,13 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
 .footer { border-top: 1px solid var(--line); min-height: 62px; display: grid; align-items: end; justify-content: center; padding: 1rem 0; color: var(--muted); font-size: .8125rem; }
 .skip-link { position: absolute; z-index: 2; left: var(--edge); top: .75rem; padding: .75rem; background: var(--black); transform: translateY(-220%); }
 .skip-link:focus { transform: none; }
-.intro { position: fixed; z-index: 10; inset: 0; transition: opacity .85s ease; }
+.intro {
+  position: fixed;
+  /* Keep the full-screen skip target above the site host's floating badge. */
+  z-index: 2147483646;
+  inset: 0;
+  transition: opacity .85s ease;
+}
 .intro-frame {
   position: absolute;
   inset: 0;
@@ -179,23 +185,17 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
 .intro.is-ending { opacity: 0; pointer-events: none; }
 .intro-skip {
   position: absolute;
-  bottom: calc(1rem + env(safe-area-inset-bottom));
-  right: var(--edge);
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: .25rem .5rem;
+  inset: 0;
+  appearance: none;
+  padding: 0;
   border: 0;
-  border-radius: .2rem;
   background: transparent;
-  color: var(--white);
-  font: inherit;
-  font-size: .875rem;
-  text-shadow: 0 1px 3px #000, 0 0 6px #000;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.intro-skip:hover, .intro-skip:focus-visible {
-  background: rgb(0 0 0 / .45);
-  color: #fff;
+.intro-skip:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: -6px;
 }
 @keyframes intro-dissolve {
   0%, 54% { opacity: 1; }
