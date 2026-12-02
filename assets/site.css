@@ -153,7 +153,13 @@ h2 { font-size: 1.3rem; margin: 0 0 .9rem; }
 .footer { border-top: 1px solid var(--line); min-height: 62px; display: grid; align-items: end; justify-content: center; padding: 1rem 0; color: var(--muted); font-size: .8125rem; }
 .skip-link { position: absolute; z-index: 2; left: var(--edge); top: .75rem; padding: .75rem; background: var(--black); transform: translateY(-220%); }
 .skip-link:focus { transform: none; }
-.intro { position: fixed; z-index: 10; inset: 0; transition: opacity .85s ease; }
+.intro {
+  position: fixed;
+  /* Keep the skip button above the site host's floating badge during playback. */
+  z-index: 2147483646;
+  inset: 0;
+  transition: opacity .85s ease;
+}
 .intro-frame {
   position: absolute;
   inset: 0;
