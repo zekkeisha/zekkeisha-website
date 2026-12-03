@@ -1,88 +1,110 @@
 const eventsPage = document.querySelector("#events-feed");
 const eventsStatus = document.querySelector("#events-status");
 const eventGroups = {
+  current: document.querySelector("#events-current"),
   upcoming: document.querySelector("#events-upcoming"),
   past: document.querySelector("#events-past"),
 };
+const CACHE_KEY = "zekkeisha-events-csv-v1";
 
-if (eventsPage.dataset.csvUrl) loadEvents(eventsPage.dataset.csvUrl);
+if (eventsPage?.dataset.csvUrl) loadEvents(eventsPage.dataset.csvUrl);
+else showMessage("イベント情報は準備中です。公開用CSVのURL設定後に表示されます。");
 
 async function loadEvents(url) {
-  eventsStatus.textContent = "イベント情報を読み込んでいます。";
+  showMessage("イベント情報を読み込んでいます。");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(url, { cache: "no-store", signal: controller.signal });
     if (!response.ok) throw new Error("CSV request failed");
-    const events = readEvents(await response.text());
-    const today = dateInJapan(new Date());
-    const upcoming = events.filter((event) => event.end >= today);
-    const past = events.filter((event) => event.end < today);
-    upcoming.sort((a, b) => a.start.localeCompare(b.start));
-    past.sort((a, b) => b.start.localeCompare(a.start));
-    showEvents(eventGroups.upcoming, upcoming);
-    showEvents(eventGroups.past, past);
-    eventsStatus.textContent = events.length ? "" : "現在掲載中のイベントはありません。";
-    eventsStatus.hidden = events.length > 0;
+    const csv = await response.text();
+    const events = readEvents(csv);
+    try { localStorage.setItem(CACHE_KEY, csv); } catch {}
+    renderEvents(events);
+    eventsStatus.hidden = true;
   } catch {
-    eventsStatus.textContent = "現在イベント情報を読み込めません。時間をおいて再度お試しください。";
+    const cached = readCachedEvents();
+    if (cached) {
+      renderEvents(cached);
+      showMessage("最新情報を取得できないため、以前に読み込んだ情報を表示しています。");
+    } else {
+      showMessage("イベント情報を読み込めません。公開CSVのURLと公開設定をご確認ください。");
+    }
   } finally {
     clearTimeout(timeout);
   }
 }
 
+function readCachedEvents() {
+  try {
+    const csv = localStorage.getItem(CACHE_KEY);
+    return csv ? readEvents(csv) : null;
+  } catch { return null; }
+}
+
+function renderEvents(events) {
+  const today = dateInJapan(new Date());
+  const current = events.filter((event) => event.start <= today && event.end >= today);
+  const upcoming = events.filter((event) => event.start > today);
+  const past = events.filter((event) => event.end < today);
+  current.sort((a, b) => a.start.localeCompare(b.start));
+  upcoming.sort((a, b) => a.start.localeCompare(b.start));
+  past.sort((a, b) => b.start.localeCompare(a.start));
+  showEvents(eventGroups.current, current);
+  showEvents(eventGroups.upcoming, upcoming);
+  showEvents(eventGroups.past, past);
+  if (!events.length) showMessage("現在掲載中のイベントはありません。");
+}
+
+function showMessage(message) {
+  eventsStatus.textContent = message;
+  eventsStatus.hidden = false;
+}
+
 function readEvents(csv) {
   const [header = [], ...rows] = parseCsv(csv);
-  const columns = header.map((label) => label.trim());
-  const statusColumn = columns.findIndex((label) => /掲載|状態|ステータス/.test(label));
-  const startColumn = columns.findIndex((label) => /開始/.test(label));
-  const endColumn = columns.findIndex((label) => /終了/.test(label));
-  const titleColumn = columns.findIndex((label) => /イベント名|展示名|タイトル/.test(label) && !/英語/.test(label));
-  const venueColumn = columns.findIndex((label) => /会場/.test(label));
-  const urlColumn = columns.findIndex((label) => /リンク|URL/i.test(label));
+  const columns = header.map((label) => label.trim().replace(/^\uFEFF/, ""));
+  const find = (pattern) => columns.findIndex((label) => pattern.test(label));
+  const statusColumn = find(/掲載状況|掲載|状態|ステータス/);
+  const startColumn = find(/開始日|開始/);
+  const endColumn = find(/終了日|終了/);
+  const titleColumn = find(/イベント名|展示名|タイトル/);
+  const venueColumn = find(/会場/);
+  const hoursColumn = find(/開催時間|時間/);
+  const urlColumn = find(/リンク|URL/i);
   if (startColumn < 0 || titleColumn < 0) throw new Error("Missing event headers");
 
-  const events = [];
-  for (const row of rows) {
-    if (["保留", "非公開", "下書き"].includes(row[statusColumn]?.trim())) continue;
+  return rows.map((row) => {
     const title = row[titleColumn]?.trim();
     const start = normalizeDate(row[startColumn]);
     const end = row[endColumn]?.trim() ? normalizeDate(row[endColumn]) : start;
-    if (!title || !start || !end || end < start) continue;
-    events.push({ title, start, end, venue: row[venueColumn]?.trim(), url: publicLink(row[urlColumn]) });
-  }
-  return events;
+    if (!title || !start || !end || end < start) return null;
+    const status = statusColumn < 0 ? "" : row[statusColumn]?.trim();
+    if (["保留", "非公開", "下書き", "掲載しない"].includes(status)) return null;
+    return {
+      title, start, end,
+      venue: venueColumn < 0 ? "" : row[venueColumn]?.trim(),
+      hours: hoursColumn < 0 ? "" : row[hoursColumn]?.trim(),
+      url: urlColumn < 0 ? null : publicLink(row[urlColumn]),
+    };
+  }).filter(Boolean);
 }
 
 function parseCsv(csv) {
   const rows = [];
-  let row = [];
-  let field = "";
-  let inQuotes = false;
+  let row = [], field = "", inQuotes = false;
   for (let i = 0; i < csv.length; i += 1) {
     const char = csv[i];
     if (inQuotes) {
-      if (char === '"' && csv[i + 1] === '"') {
-        field += '"';
-        i += 1;
-      } else if (char === '"') {
-        inQuotes = false;
-      } else {
-        field += char;
-      }
-    } else if (char === '"') {
-      inQuotes = true;
-    } else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === "\r" || char === "\n") {
+      if (char === '"' && csv[i + 1] === '"') { field += '"'; i += 1; }
+      else if (char === '"') inQuotes = false;
+      else field += char;
+    } else if (char === '"') inQuotes = true;
+    else if (char === ",") { row.push(field); field = ""; }
+    else if (char === "\r" || char === "\n") {
       if (char === "\r" && csv[i + 1] === "\n") i += 1;
-      rows.push([...row, field]);
-      row = [];
-      field = "";
-    } else {
-      field += char;
-    }
+      rows.push([...row, field]); row = []; field = "";
+    } else field += char;
   }
   if (inQuotes) throw new Error("Unclosed CSV field");
   if (row.length || field) rows.push([...row, field]);
@@ -111,9 +133,7 @@ function publicLink(value) {
   try {
     const url = new URL(value.trim());
     return ["http:", "https:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function showEvents(section, events) {
@@ -124,16 +144,20 @@ function showEvents(section, events) {
 
 function eventRow(event) {
   const row = document.createElement("li");
-  const start = eventTime(event.start);
   const dates = document.createElement("div");
   dates.className = "event-dates";
-  dates.append(start);
+  dates.append(eventTime(event.start));
   if (event.end !== event.start) dates.append(" – ", eventTime(event.end));
 
   const details = document.createElement("div");
   const title = document.createElement("h3");
   title.textContent = event.title;
   details.append(title);
+  if (event.hours) {
+    const hours = document.createElement("p");
+    hours.textContent = event.hours;
+    details.append(hours);
+  }
   if (event.venue) {
     const venue = document.createElement("p");
     venue.textContent = event.venue;
@@ -142,8 +166,10 @@ function eventRow(event) {
   if (event.url) {
     const link = document.createElement("a");
     link.href = event.url;
-    link.textContent = "イベント詳細";
-    link.setAttribute("aria-label", event.title + "の詳細");
+    link.textContent = "開催情報";
+    link.setAttribute("aria-label", event.title + "の開催情報");
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
     details.append(link);
   }
   row.append(dates, details);
