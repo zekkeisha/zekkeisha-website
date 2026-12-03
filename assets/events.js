@@ -21,7 +21,6 @@ async function loadEvents(url) {
     const events = readEvents(csv);
     try { localStorage.setItem(CACHE_KEY, csv); } catch {}
     renderEvents(events);
-    eventsStatus.hidden = true;
   } catch {
     const cached = readCachedEvents();
     if (cached) {
@@ -54,6 +53,7 @@ function renderEvents(events) {
   showEvents(eventGroups.upcoming, upcoming);
   showEvents(eventGroups.past, past);
   if (!events.length) showMessage("現在掲載中のイベントはありません。");
+  else eventsStatus.hidden = true;
 }
 
 function showMessage(message) {
