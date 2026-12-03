@@ -36,4 +36,4 @@ CSVの取得に失敗したときは、同じブラウザに保存された前�
 - このZIPには2026年12月1日時点の絶景社サイト一式が入っています。元の版は `4796a71a61bfdd9bf1e98fb26c5c5596a5f727fb` です。
 - 別のPCではZIPを展開し、`zekkeisha` フォルダごと移してください。動作確認には `index.html` を開きます。編集を引き継ぐChatGPTには、このZIPを添付できます。
 - `index.html` はHOME、`assets/site.css` は共通の見た目、`assets/intro.js` はオープニング、`assets/events.js` はEVENTのCSV読み込みを管理しています。
-- EVENT用シートは利用者が公開設定とURL登録を行うまで接続されません。BASEの商品同期は未設定です。BASEの商品画像、Google Maps、外部リンク先の表示にはインターネット接続が必要です。
+- EVENTページには公開済みシートのCSV URLを登録済みです。新しいシートへ切り替える場合は、利用者が公開設定とURL差し替えを行ってください。BASEの商品同期は未設定です。BASEの商品画像、Google Maps、外部リンク先の表示にはインターネット接続が必要です。
