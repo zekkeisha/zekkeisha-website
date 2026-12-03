@@ -62,17 +62,32 @@ function showMessage(message) {
 }
 
 function readEvents(csv) {
-  const [header = [], ...rows] = parseCsv(csv);
+  const parsed = parseCsv(csv);
+  const [header = []] = parsed;
   const columns = header.map((label) => label.trim().replace(/^\uFEFF/, ""));
   const find = (pattern) => columns.findIndex((label) => pattern.test(label));
-  const statusColumn = find(/掲載状況|掲載|状態|ステータス/);
-  const startColumn = find(/開始日|開始/);
-  const endColumn = find(/終了日|終了/);
-  const titleColumn = find(/イベント名|展示名|タイトル/);
-  const venueColumn = find(/会場/);
-  const hoursColumn = find(/開催時間|時間/);
-  const urlColumn = find(/リンク|URL/i);
-  if (startColumn < 0 || titleColumn < 0) throw new Error("Missing event headers");
+  let statusColumn = find(/掲載状況|掲載|状態|ステータス/);
+  let startColumn = find(/開始日|開始/);
+  let endColumn = find(/終了日|終了/);
+  let titleColumn = find(/イベント名|展示名|タイトル/);
+  let venueColumn = find(/会場/);
+  let hoursColumn = find(/開催時間|時間/);
+  let urlColumn = find(/リンク|URL/i);
+  let rows = parsed.slice(1);
+
+  // Accept the already published legacy sheet: start, end, title, hours, venue, link.
+  if (startColumn < 0 || titleColumn < 0) {
+    const first = parsed[0] || [];
+    if (!normalizeDate(first[0]) || !first[2]?.trim()) throw new Error("Missing event headers");
+    statusColumn = -1;
+    startColumn = 0;
+    endColumn = 1;
+    titleColumn = 2;
+    hoursColumn = 3;
+    venueColumn = 4;
+    urlColumn = 5;
+    rows = parsed;
+  }
 
   return rows.map((row) => {
     const title = row[titleColumn]?.trim();
